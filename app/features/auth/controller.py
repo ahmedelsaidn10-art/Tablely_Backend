@@ -1,5 +1,5 @@
 from flask import current_app, request
-from flask_jwt_extended import get_jwt_identity, set_access_cookies, unset_jwt_cookies
+from flask_jwt_extended import decode_token, get_jwt, get_jwt_identity, set_access_cookies, unset_jwt_cookies
 
 from app.core.errors import AppError, RepositoryError
 from app.core.responses import error_response, success_response
@@ -86,7 +86,7 @@ def login():
         user, token = AuthService.login(payload)
         response, status = success_response(
             "Signed in.",
-            {"user": _safe_user(user)},
+            {"user": _safe_user(user), "csrfToken": decode_token(token)["csrf"]},
         )
         set_access_cookies(response, token)
         return response, status
@@ -103,6 +103,9 @@ def logout():
 def current_user():
     def action():
         user = AuthService.get_current_user(get_jwt_identity())
-        return success_response("Current user loaded.", {"user": _safe_user(user)})
+        return success_response(
+            "Current user loaded.",
+            {"user": _safe_user(user), "csrfToken": get_jwt()["csrf"]},
+        )
 
     return _run(action)
