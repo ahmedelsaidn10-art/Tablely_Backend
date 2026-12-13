@@ -1,4 +1,4 @@
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import joinedload
 
@@ -28,11 +28,16 @@ class ReviewRepository:
         return _database_call(lambda: db.session.get(Restaurant, restaurant_id))
 
     @staticmethod
-    def has_confirmed_booking(user_id, restaurant_id):
+    def has_completed_confirmed_booking(user_id, restaurant_id, reservation_date, reservation_time):
         statement = select(Booking.id).where(
             Booking.user_id == user_id,
             Booking.restaurant_id == restaurant_id,
             Booking.status == "confirmed",
+            or_(
+                Booking.reservation_date < reservation_date,
+                (Booking.reservation_date == reservation_date)
+                & (Booking.reservation_time <= reservation_time),
+            ),
         ).limit(1)
         return _database_call(lambda: db.session.scalar(statement) is not None)
 

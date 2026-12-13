@@ -1,4 +1,6 @@
+from datetime import datetime
 from math import ceil
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from app.core.errors import AppError, RepositoryConflictError
 from app.features.restaurants.service import RestaurantService
@@ -6,6 +8,11 @@ from app.features.reviews.models import Review
 from app.features.reviews.repository import ReviewRepository
 
 MAX_COMMENT_LENGTH = 500
+
+try:
+    CAIRO_TIMEZONE = ZoneInfo("Africa/Cairo")
+except ZoneInfoNotFoundError:
+    CAIRO_TIMEZONE = datetime.now().astimezone().tzinfo
 
 
 class ReviewService:
@@ -32,10 +39,13 @@ class ReviewService:
         restaurant = ReviewRepository.get_restaurant(restaurant_id)
         if not restaurant:
             raise AppError("restaurant_not_found", "Restaurant not found.", 404)
-        if not ReviewRepository.has_confirmed_booking(user_id, restaurant_id):
+        now = datetime.now(CAIRO_TIMEZONE)
+        if not ReviewRepository.has_completed_confirmed_booking(
+            user_id, restaurant_id, now.date(), now.time().replace(tzinfo=None)
+        ):
             raise AppError(
                 "booking_required",
-                "Book this restaurant before writing a review.",
+                "Write a review after your reservation time has passed.",
                 403,
             )
         if ReviewRepository.get_for_user_and_restaurant(user_id, restaurant_id):

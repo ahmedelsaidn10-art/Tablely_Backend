@@ -20,6 +20,15 @@ def create_app(config_class=Config):
     app = Flask(__name__)
     app.config.from_object(config_class)
 
+    if not app.config.get("TESTING"):
+        missing_settings = [
+            name for name in ("SECRET_KEY", "JWT_SECRET_KEY")
+            if not app.config.get(name)
+        ]
+        if missing_settings:
+            names = ", ".join(missing_settings)
+            raise RuntimeError(f"Missing required application settings: {names}")
+
     db.init_app(app)
     migrate.init_app(app, db)
     jwt.init_app(app)
@@ -55,7 +64,19 @@ def create_app(config_class=Config):
 
     @app.errorhandler(HTTPException)
     def http_error(error):
-        return error_response(error.name, error.code or 500)
+        messages = {
+            400: ("The request is invalid.", "bad_request"),
+            404: ("The requested resource was not found.", "not_found"),
+            405: ("This method is not allowed.", "method_not_allowed"),
+            413: ("The request is too large.", "request_too_large"),
+            415: ("Unsupported content type.", "unsupported_media_type"),
+            429: ("Too many requests. Try again later.", "rate_limited"),
+        }
+        message, code = messages.get(
+            error.code or 500,
+            ("The request could not be completed.", "http_error"),
+        )
+        return error_response(message, error.code or 500, {"code": code})
 
     @app.errorhandler(Exception)
     def unexpected_error(_error):
